@@ -7,34 +7,25 @@ It is **not legal advice**. Official confirmation still comes from [Utah State A
 Copyright © 2026 Utah Office of Data Privacy (ODP). All Rights Reserved.  
 See [`LICENSE`](LICENSE). Collaboration: Utah Valley University, Smith College of Engineering and Technology.
 
-**Live:** https://datagovai-web.vercel.app  
+**Live demo:** https://datagovai-web.vercel.app (public, no sign-in, fixed sample questions)  
 Development plan: [`docs/development/plan.md`](docs/development/plan.md). App code: [`web/`](web/).
 
 ---
 
-## Login and test
+## Try the demo
 
-### Production (shared demo)
+### Live public demo
+
+No account or sign-in is needed.
 
 1. Open **https://datagovai-web.vercel.app**
-2. Click **Sign in** (or go to `/sign-in`).
-3. Sign in with the **demo** account (shared for ODP testing):
-   - **Email:** `admin@datagovai.local`
-   - **Password:** `grsdemo`
-4. You should land on the chat home with **Sign out** in the header.
-5. Click a starter question or type your own. A good answer cites a series in brackets (for example `[GRS-11284]`) and shows matching chips under the message.
-6. Click **Sign out** when finished. Without a session, production will not answer — you should see a sign-in prompt, not a broken error page.
+2. Choose a sample: **Find a schedule**, **Understand retention**, or **Review a decision**.
+3. Click **Start guided demo** to get a live AI explanation of that fixed, fictional question.
+4. Compare the explanation with the official Utah Archives sources linked on the page.
 
-| Starter | What to check |
-|---------|----------------|
-| Retention period for council minutes | Cites **GRS-19978** |
-| Employee personnel files | Cites **GRS-19374** and/or **GRS-19375** |
-| Disposition for audit records | Cites **GRS-28265** and/or **GRS-7695** |
-| Retention schedule for legal case files | Cites **GRS-11284** |
+The demo doesn't accept typed questions or uploads. It is a simpler version than the app described below, and its code isn't in this repository. The rest of this README describes the full chat app in [`web/`](web/), which you run yourself.
 
-Answers are grounded in ingested PDFs only. If a record type was never ingested, the assistant should say it could not find a matching schedule rather than invent a retention period.
-
-### Local
+### Full chat app, locally
 
 ```bash
 cd web
@@ -50,12 +41,23 @@ npm run dev
 - Optional shortcut on `/sign-in`: **`admin` / `admin`**.
 - Retrieval-only check: `npm run smoke` (add `--generate` to also call the LLM).
 
+Starter questions and the series a good answer should cite:
+
+| Starter | What to check |
+|---------|----------------|
+| Retention period for council minutes | Cites **GRS-19978** |
+| Employee personnel files | Cites **GRS-19374** and/or **GRS-19375** |
+| Disposition for audit records | Cites **GRS-28265** and/or **GRS-7695** |
+| Retention schedule for legal case files | Cites **GRS-11284** |
+
+The system prompt tells the model to answer only from ingested PDFs. If a record type was never ingested, it should say it could not find a matching schedule.
+
 ---
 
-## What you see in the product
+## What you see in the full app
 
 1. **Home** — starter questions (council minutes, personnel files, audit records, legal case files) and a chat box.
-2. **Sign in / Sign out** — production blocks `/api/chat` unless there is a session. Unsigned visitors get a sign-in prompt, not a raw 401. Local `next dev` allows chat without login.
+2. **Sign in / Sign out** — a production build of this code blocks `/api/chat` unless there is a session. Unsigned visitors get a sign-in prompt, not a raw 401. Local `next dev` allows chat without login.
 3. **Answer + chips** — the model cites `[GRS-#####]` in the text. Chips under the message show only series ids that actually appear in that text (retrieved-but-unused neighbors are hidden).
 
 ---
@@ -113,13 +115,13 @@ UI: [`web/src/components/chat/chat.tsx`](web/src/components/chat/chat.tsx) (`use
 API: [`web/src/app/api/chat/route.ts`](web/src/app/api/chat/route.ts).  
 Retrieve: [`web/src/lib/rag/retrieve.ts`](web/src/lib/rag/retrieve.ts).
 
-1. **Auth** — in production, no session → `401`. The UI turns that into “sign in”.
+1. **Auth** — in a production build, no session → `401`. The UI turns that into “sign in”.
 2. **Embed the question** with the same Voyage model used at ingest (query and documents share one vector space).
 3. **Hybrid retrieve**
    - Vector: nearest 20 chunks (`embedding <=> query`).
    - Keyword: Postgres `to_tsvector` / `plainto_tsquery` top 20.
    - Dedupe by chunk id.
-4. **Rerank** with Voyage `rerank-2.5`; keep the top 5. If embed/rerank/SQL fails, retrieval returns `[]` and chat still streams (no citations, prompt says nothing was found).
+4. **Rerank** with Voyage `rerank-2.5`; keep the top 5. If reranking fails, the merged order is used. If embedding or SQL fails, retrieval returns `[]` and chat still streams (no citations, prompt says nothing was found).
 5. **Generate** — `streamText` with:
    - Primary model `openai/gpt-4o-mini`
    - Gateway fallbacks: Claude Haiku 4.5, Gemini 2.5 Flash
@@ -135,9 +137,9 @@ Auth.js (NextAuth v5) credentials + JWT ([`web/src/auth.ts`](web/src/auth.ts)).
 | Environment | Who can chat |
 |-------------|--------------|
 | `next dev` | Anyone; optional shortcut `admin` / `admin` |
-| Production | Seeded user only (`npm run seed:admin`) |
+| Production build of this code | Seeded user only (`npm run seed:admin`) |
 
-Passwords are bcrypt hashes on the `user` table. `AUTH_SECRET` signs the JWT. `AUTH_URL` is the public origin (production: `https://datagovai-web.vercel.app`).
+Passwords are bcrypt hashes on the `user` table. `AUTH_SECRET` signs the JWT. `AUTH_URL` is the public origin of your deployment.
 
 ---
 
@@ -165,7 +167,7 @@ Apply schema: `cd web && npm run db:push`.
 | Embed / rerank | `voyage/voyage-3-large`, `voyage/rerank-2.5` |
 | Database | Neon Postgres + pgvector, Drizzle ORM |
 | Auth | Auth.js credentials |
-| Hosting | Vercel project `datagovai-web` |
+| Hosting | Vercel |
 
 Gateway calls on Vercel use platform auth automatically. Do **not** put `VERCEL_OIDC_TOKEN` or `AI_GATEWAY_API_KEY` in production env. Locally, copy them into `web/.env.local` (`vercel env pull` or an existing OIDC token) so ingest and `next dev` can call the Gateway.
 
@@ -174,8 +176,8 @@ Gateway calls on Vercel use platform auth automatically. Do **not** put `VERCEL_
 ## Repository layout
 
 ```
-DataGovAI/
-├── web/                          # The product
+DataGovAI-local/
+├── web/                          # The full chat app
 │   ├── src/app/                  # /, /sign-in, /api/chat, /api/auth
 │   ├── src/components/chat/      # Chat UI + citation chips
 │   ├── src/lib/rag/              # embed, retrieve, rerank
@@ -223,7 +225,7 @@ Open the URL Next prints (often http://localhost:3000). Local sign-in shortcut: 
 | `AUTH_URL` | App origin (`http://localhost:3000` locally) |
 | `ENABLE_DEV_LOGIN` | Local `admin`/`admin` shortcut (ignored in production) |
 | `ADMIN_EMAILS` | Admin email list |
-| `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` | Optional overrides for `npm run seed:admin` (defaults: `admin@datagovai.local` / `grsdemo`) |
+| `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` | Optional overrides for `npm run seed:admin` (set your own password before seeding) |
 | `VERCEL_OIDC_TOKEN` / `AI_GATEWAY_API_KEY` | Local Gateway auth only |
 
 Never commit `.env.local`.
@@ -232,7 +234,7 @@ Never commit `.env.local`.
 
 ## Deploy
 
-Vercel project `datagovai-web` (CLI from `web/`):
+These steps deploy the full chat app from `web/`. The Vercel project `datagovai-web` currently serves the public demo, so deploying this code there would replace it.
 
 ```bash
 cd web
@@ -240,7 +242,7 @@ cd web
 vercel deploy --prod --yes
 ```
 
-Set `AUTH_URL=https://datagovai-web.vercel.app` on Vercel. Do not push Gateway tokens.
+Set `AUTH_URL` to your deployment's origin on Vercel. Do not push Gateway tokens.
 
 Ingest against the **same** `DATABASE_URL` production uses, or production will search an empty corpus.
 

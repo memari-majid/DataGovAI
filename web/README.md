@@ -3,7 +3,7 @@
 Implementation of the GRS chatbot.
 
 - How it works: **[root README](../README.md)**
-- **Login and test:** [root README — Login and test](../README.md#login-and-test)
+- **Demo and local testing:** [root README](../README.md#try-the-demo)
 - Plan: [`docs/development/plan.md`](../docs/development/plan.md)
 
 ```bash

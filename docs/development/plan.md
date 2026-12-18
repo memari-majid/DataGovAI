@@ -6,7 +6,7 @@
 
 A Utah GRS chatbot that answers only from ingested PDFs, with series citations. Stack: Next.js + AI SDK + Neon/pgvector + Voyage via Vercel AI Gateway.
 
-**How the app works, including login and test:** see the root [`README.md`](../../README.md).
+**How the app works, including the demo and local testing:** see the root [`README.md`](../../README.md).
 
 ## Architecture
 
@@ -23,7 +23,7 @@ App root: `web/`.
 - Vercel AI SDK v6 + AI Gateway (`provider/model` strings)
 - Neon Postgres + Drizzle + pgvector (`vector(1024)` + HNSW)
 - Voyage `voyage/voyage-3-large` and `voyage/rerank-2.5` via the `ai` package
-- Auth.js credentials (production requires a session)
+- Auth.js credentials (a production build requires a session)
 - Chat UI: Sign in / Sign out; chips filtered to cited GRS ids
 
 ## Schema
@@ -49,7 +49,7 @@ Preferred ingest set includes council minutes, audits, personnel files (GRS-1937
 
 ## Deployment
 
-Live: **https://datagovai-web.vercel.app** (Vercel project `datagovai-web`).
+The Vercel project `datagovai-web` currently serves a separate public demo at https://datagovai-web.vercel.app. Deploying this code there would replace it.
 
 ```bash
 cd web
